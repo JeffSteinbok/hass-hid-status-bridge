@@ -66,3 +66,7 @@ Back up HA first. Record the old entity IDs, dashboards, alerts, helpers and Ene
 | Address belongs to another bridge | Check the serving account and identity storage before adding a replacement. Duplicate bridge IDs are rejected even through a different address. |
 
 Report issues with synthetic examples only. Omit URLs, network addresses, identifiers, serials, paths, raw snapshots and logs. See [testing and release notes](RELEASE.md) for contributor instructions.
+
+## License
+
+[MIT License](LICENSE) © 2026 Jeff Steinbok.
