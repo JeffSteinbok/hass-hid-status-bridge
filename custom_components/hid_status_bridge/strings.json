@@ -1,0 +1,34 @@
+{
+  "title": "HidStatusBridge",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to HidStatusBridge",
+        "description": "Enter the HTTP or HTTPS origin including the bridge port. Leave out paths, credentials and query parameters.",
+        "data": {
+          "url": "Bridge URL"
+        }
+      },
+      "reconfigure": {
+        "title": "Change bridge URL",
+        "description": "Enter the new origin for the same bridge. Add a separate integration entry for a replacement bridge.",
+        "data": {
+          "url": "Bridge URL"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an HTTP or HTTPS origin with a host and optional port only.",
+      "unsupported": "Snapshot v1 is required. Check your bridge build and port.",
+      "wrong_bridge": "This address belongs to another bridge. Check the serving account or add it separately.",
+      "invalid_snapshot": "The response is invalid. Check the bridge version and proxy settings.",
+      "stale": "The sample expired or has invalid timestamps. Synchronize both clocks and retry after the polling interval.",
+      "busy": "Bridge busy. Pause other polling clients and wait for the retry interval.",
+      "cannot_connect": "Cannot reach the bridge. Check its listener, firewall and TLS certificate, then retry in a minute."
+    },
+    "abort": {
+      "already_configured": "This bridge is already configured.",
+      "reconfigure_successful": "Bridge URL updated."
+    }
+  }
+}
