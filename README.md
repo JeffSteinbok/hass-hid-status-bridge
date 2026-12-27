@@ -9,25 +9,33 @@
 
 Monitor HID devices connected to a Windows PC from Home Assistant. One local request returns the devices, their capabilities and current readings. The integration is read-only. No per-device YAML, cloud account for polling or USB passthrough to Home Assistant is needed.
 
-> **Before installing** · Marketplace needs this integration on the repository's default branch or in a published version. A pull request alone is insufficient. The bridge also needs the snapshot API described below. A server that only provides `/status` cannot be used.
+## Requirements
 
-## Prepare the bridge
+- **Home Assistant 2026.10.4 or later.** The [Marketplace](https://www.home-assistant.io/integrations/marketplace/) install path needs 2026.11 or later.
+- **A Windows PC running [HidStatusBridge](https://github.com/JeffSteinbok/hid-status-bridge) v0.1.1 or later**, with your USB device connected. Install it first by following the bridge's [Install](https://github.com/JeffSteinbok/hid-status-bridge#install) steps. This integration needs `GET /v1/snapshot` ([snapshot v1](https://github.com/JeffSteinbok/hid-status-bridge/blob/main/docs/snapshot.md)), so a server that only provides `/status` cannot be used. The bridge is Windows only for now. The integration is read-only, and the bridge reads HID feature reports only.
+- **Selected devices.** The bridge shares nothing until you add each device's `deviceId` to its `deviceIds` setting. Run `hidstatus choices` on the PC to list them. Verified devices are the CyberPower CP1500PFCLCDa and the Elgato Stream Deck MK.2.
+- **A reachable address.** The bridge listens on `127.0.0.1:8765` by default. Home Assistant can reach that only if it runs on the same PC outside a container or VM. Otherwise set `server.bindAddress` in the bridge settings to the PC's private IP address, restart the bridge and allow only the Home Assistant host through the Windows firewall. The bridge doesn't change firewall rules. The listener has no authentication or TLS, so keep it off the public internet. A trusted HTTPS proxy can restrict access by source address. The integration accepts no credentials, path prefixes or redirects. Synchronize both clocks.
+- **A quick check.** On the PC, `hidstatus version` prints the bridge version. From the Home Assistant host, `http://<bridge-address>:8765/v1/snapshot` must return HTTP 200 with `"schemaVersion": 1`. The response includes device IDs, so keep it private.
 
-- Use Home Assistant **2026.11 or later** for [Marketplace](https://www.home-assistant.io/integrations/marketplace/). The integration's Core minimum is 2026.10.4.
-- Use a Windows build of [HidStatusBridge](https://github.com/JeffSteinbok/hid-status-bridge) with [snapshot v1](https://github.com/JeffSteinbok/hid-status-bridge/blob/9386a15d3208d12c4225f5602d80c86da91b08af/docs/snapshot.md). At initial development [PR 6](https://github.com/JeffSteinbok/hid-status-bridge/pull/6) was open at `9386a15`, with no published bridge release to recommend. Check `hidstatus version` and confirm that `GET /v1/snapshot` returns HTTP 200 and `schemaVersion` 1. Keep the result private. To build that revision, follow the bridge README and run `dotnet publish src/CLI -c Release -o artifacts/app` in the bridge checkout.
-- Each device model needs a matching, trusted bridge template with stable field keys and unique device serials. Use a bridge build that includes the template for your device, or add the template JSON to the snapshot build's templates directory.
-- Run `hidstatus validate`, then `hidstatus serve` under a consistent Windows account. Restart the server after template edits. Keep the account's identity directory private and persistent. Losing it changes identifiers. Never copy it between active installations.
-- The server defaults to loopback on port 8765. For a separate HA host, bind to the appropriate private interface and restrict firewall access to HA. The native listener has no authentication or TLS. Keep it off the public internet. A trusted HTTPS proxy can restrict access by source address. The integration accepts no credentials, path prefixes or redirects. Synchronize both clocks.
+## Install
 
-## Install and configure
+1. **Add the repository.** Select the **HACS Custom** badge above, or in HACS open the menu, choose **Custom repositories**, paste `https://github.com/JeffSteinbok/hass-hid-status-bridge`, set the type to **Integration** and select **Add**. For Marketplace, sign in as an administrator, go to **Settings → Marketplace**, review the community code warning, select **Add from link**, paste the same URL and connect GitHub if prompted. If prompted for **Type**, select **Integration**.
+2. **Download it.** Open **HidStatusBridge**, select **Download** (HACS) or **Install** (Marketplace), review the version and confirm.
+3. **Restart Home Assistant** when prompted. Marketplace may prompt under **Settings → System → Repairs**.
+4. **Add the integration.** Go to **Settings → Devices & services → Add integration → HidStatusBridge**. Enter the bridge origin: scheme, host and port, with no path. For example `http://192.168.1.50:8765` (use the address of the Windows PC) or `http://127.0.0.1:8765` if Home Assistant runs on the same PC. Select **Submit**. Repeat for each distinct bridge.
+5. **Check the result.** Open the integration entry to see devices. Rename devices and entities there. The entry menu's **Reconfigure** changes the address for the same bridge. A different bridge identity requires a separate entry.
 
-1. Sign in as an administrator. Go to **Settings → Marketplace**, review the community code warning and select **Add from link** in the upper right. Connect GitHub when prompted.
-2. Under **GitHub link**, paste `https://github.com/JeffSteinbok/hass-hid-status-bridge` and select **Add**. If prompted for **Type**, select **Integration** and **Add** again.
-3. Open **HidStatusBridge**, select **Install**, review the version and confirm **Install**. Restart if prompted under **Settings → System → Repairs**.
-4. Continue in the setup dialog or go to **Settings → Devices & services → Add integration → HidStatusBridge**. Enter the bridge origin, for example `http://bridge.example:8765`, substituting the address reachable from HA. Select **Submit**. Repeat for each distinct bridge.
-5. Open the integration entry to see devices. Rename devices and entities there. The entry menu's **Reconfigure** changes the address for the same bridge. A different bridge identity requires a separate entry.
+## Upgrade
 
-**Updates** · Keep GitHub connected. Marketplace checks repositories added by link every 48 hours. Open **Settings → Updates**, review the integration release notes, install the update and restart Home Assistant. Update the Windows bridge separately.
+The two parts upgrade independently. Neither upgrade needs a settings change in the other.
+
+**Integration**
+
+1. In HACS, an update appears under **Settings → Updates** when a newer release exists. For Marketplace, keep GitHub connected. It checks repositories added by link every 48 hours.
+2. Review the release notes, select **Update** and restart Home Assistant. Your bridge entry, devices and entity history are kept.
+3. If you changed template metadata on the bridge, reload the entry from **Settings → Devices & services**.
+
+**Bridge on the Windows PC.** Follow the bridge's [Upgrade](https://github.com/JeffSteinbok/hid-status-bridge#upgrade) steps. Keep the same Windows account and settings so the bridge ID and device IDs stay the same. If the bridge ID changes, Home Assistant rejects the address as belonging to another bridge until you confirm a new setup.
 
 ## What appears
 
@@ -60,7 +68,7 @@ This is an [estimate from sampled power](https://www.home-assistant.io/integrati
 | Symptom | Check |
 | --- | --- |
 | Cannot connect or unsupported endpoint | Check the listener, port, DNS, firewall, proxy certificate and snapshot build from HA's network. A container's loopback points to itself. |
-| Connected but no devices | Check `hidstatus list` and validate templates. Missing or duplicate serials can prevent stable assignment. The bridge may permanently flag a collision. Never assign by USB order. |
+| Connected but no devices | The bridge shares only devices listed in its `deviceIds` setting. Compare it with `hidstatus choices`, then restart the bridge. Check `hidstatus list` and validate templates. Missing or duplicate serials can prevent stable assignment. The bridge may permanently flag a collision. Never assign by USB order. |
 | Unavailable reading | Missing fields, failed reports, unplugging, ambiguity, stale samples and failed polls all cause unavailability. Reconnect and wait for a valid scan. Valid zero and false readings are preserved. |
 | Busy or delayed | Stop redundant clients. Polls wait at least 30 seconds and honor longer intervals. HTTP 429 adds jitter to the retry delay. Timeouts and server errors back off. Samples expire at the server deadline, normally 90 seconds after scan start. |
 | Address belongs to another bridge | Check the serving account and identity storage before adding a replacement. Duplicate bridge IDs are rejected even through a different address. |
