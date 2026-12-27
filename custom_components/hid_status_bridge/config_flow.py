@@ -17,7 +17,8 @@ def normalize(value: str) -> str:
             and url.host
             and url.port
             and url.raw_user is None
-            and not any(c in value for c in "?#\\")
+            and url.raw_password is None
+            and not any(c in value for c in "@?#\\")
             and url.path in ("", "/")
             and value.isprintable()
             and not any(c.isspace() for c in value)

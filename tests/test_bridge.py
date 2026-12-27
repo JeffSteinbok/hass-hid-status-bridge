@@ -243,6 +243,7 @@ async def test_setup_retry(hass, server, snapshot):
         URL + "?query",
         URL + "#fragment",
         "http://user@bridge.example",
+        "http://:@bridge.example",
         "http://bridge.example:99999",
     ],
 )
@@ -264,3 +265,53 @@ def test_url(url):
 def test_invalid(snapshot, change):
     with pytest.raises(InvalidSnapshot):
         parse(snapshot | change)
+
+
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [
+        (404, "unsupported"),
+        (429, "busy"),
+        (302, "cannot_connect"),
+        (500, "cannot_connect"),
+    ],
+)
+async def test_connection_errors(hass, server, status, error):
+    server.status = status
+    result = await connect(hass)
+    assert result["errors"] == {"base": error}
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"{", b'{"schemaVersion":1,"schemaVersion":2}', b" " * 1048577],
+    ids=["incomplete", "duplicate", "oversize"],
+)
+async def test_invalid_body(hass, server, body):
+    async def chunks(size):
+        yield body
+
+    server.content.iter_chunked = chunks
+    assert (await connect(hass))["errors"] == {"base": "invalid_snapshot"}
+
+
+async def test_timeout(hass, server, caplog):
+    server.get.side_effect = TimeoutError("private response details")
+    assert (await connect(hass))["errors"] == {"base": "cannot_connect"}
+    assert "private response details" not in caplog.text
+
+
+def test_limit_discovery(snapshot):
+    snapshot["devices"] *= 65
+    with pytest.raises(InvalidSnapshot):
+        parse(snapshot)
+
+
+def test_strict_boolean(snapshot):
+    ups = snapshot["devices"][0]
+    ups["fields"]["acPowerConnected"]["value"] = 0
+    assert (
+        parse(snapshot).devices[ups["deviceId"]].fields["acPowerConnected"].value
+        is None
+    )

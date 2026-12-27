@@ -36,7 +36,7 @@ HA generates entity IDs from the device and field names. Use the entity picker t
 | Stream Deck | Key rows 3, Key columns 5, Key width 72 px, Key height 72 px | Diagnostic key geometry |
 | Stream Deck | LCD width 480 px, LCD height 272 px, Sleep timeout 86400 s | Diagnostic settings. Zero timeout means disabled and exposes `disabled: true`. No sleep state or button events. |
 
-New devices and fields appear on the next successful snapshot, even after an empty scan. There is no advertised network discovery service, so enter the bridge URL manually. Custom integer and boolean fields become sensors and binary sensors. Supported metadata supplies names, units, classes and icons. Missing or unrecognized hints fall back to generic presentation. Reload the entry after changing existing template metadata.
+New devices and fields appear on the next successful snapshot, even after an empty scan. There is no advertised network discovery service, so enter the bridge URL manually. Custom integer and boolean fields become sensors and binary sensors. Supported metadata supplies names, units, classes and icons. Missing or unrecognized hints fall back to generic presentation. Reload the entry after changing existing template metadata. Each request has a 10-second timeout. Snapshots larger than 1 MiB, 128 devices or 1,024 fields are rejected to bound resource use.
 
 ## Estimate UPS energy
 

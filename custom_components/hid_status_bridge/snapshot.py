@@ -143,6 +143,17 @@ def parse(raw) -> Snapshot:
         or not 0 < (expires - sampled).total_seconds() <= 90
     ):
         raise InvalidSnapshot("stale")
+    # Bound registry growth even for a compact malicious response.
+    if (
+        len(devices) > 128
+        or sum(
+            len(item["fields"])
+            for item in devices
+            if isinstance(item, dict) and isinstance(item.get("fields"), dict)
+        )
+        > 1024
+    ):
+        raise InvalidSnapshot("invalid_snapshot")
     pairs = [
         (item["deviceId"], item)
         for item in devices
