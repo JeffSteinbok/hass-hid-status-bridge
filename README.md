@@ -1,10 +1,10 @@
 # HidStatusBridge for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://my.home-assistant.io/redirect/hacs_repository/?owner=JeffSteinbok&repository=hass-hid-status-bridge&category=integration)
+[![Install on Home Assistant](https://img.shields.io/badge/Home%20Assistant-Install-03A9F4?style=flat&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=JeffSteinbok&repository=hass-hid-status-bridge&category=integration)
+[![Latest stable release](https://img.shields.io/github/v/release/JeffSteinbok/hass-hid-status-bridge?style=flat&logo=github&label=Release)](https://github.com/JeffSteinbok/hass-hid-status-bridge/releases/latest)
 
 [![CI](https://github.com/JeffSteinbok/hass-hid-status-bridge/actions/workflows/ci.yaml/badge.svg)](https://github.com/JeffSteinbok/hass-hid-status-bridge/actions/workflows/ci.yaml)
 [![Release workflow](https://github.com/JeffSteinbok/hass-hid-status-bridge/actions/workflows/release.yaml/badge.svg)](https://github.com/JeffSteinbok/hass-hid-status-bridge/actions/workflows/release.yaml)
-[![Latest release](https://img.shields.io/github/v/release/JeffSteinbok/hass-hid-status-bridge)](https://github.com/JeffSteinbok/hass-hid-status-bridge/releases)
 [![License: MIT](https://img.shields.io/github/license/JeffSteinbok/hass-hid-status-bridge)](LICENSE)
 
 Monitor HID devices connected to a Windows PC from Home Assistant. One local request returns the devices, their capabilities and current readings. The integration is read-only. No per-device YAML, cloud account for polling or USB passthrough to Home Assistant is needed.
@@ -19,7 +19,7 @@ Monitor HID devices connected to a Windows PC from Home Assistant. One local req
 
 ## Install
 
-1. **Add the repository.** Select the **HACS Custom** badge above, or in HACS open the menu, choose **Custom repositories**, paste `https://github.com/JeffSteinbok/hass-hid-status-bridge`, set the type to **Integration** and select **Add**. For Marketplace, sign in as an administrator, go to **Settings → Marketplace**, review the community code warning, select **Add from link**, paste the same URL and connect GitHub if prompted. If prompted for **Type**, select **Integration**.
+1. **Add the repository.** In HACS, open the menu, choose **Custom repositories**, paste `https://github.com/JeffSteinbok/hass-hid-status-bridge`, set the type to **Integration** and select **Add**. For Marketplace, sign in as an administrator and select the **Home Assistant Install** badge above, or go to **Settings → Marketplace**, review the community code warning, select **Add from link**, paste the same URL and connect GitHub if prompted. If prompted for **Type**, select **Integration**.
 2. **Download it.** Open **HidStatusBridge**, select **Download** (HACS) or **Install** (Marketplace), review the version and confirm.
 3. **Restart Home Assistant** when prompted. Marketplace may prompt under **Settings → System → Repairs**.
 4. **Add the integration.** Go to **Settings → Devices & services → Add integration → HidStatusBridge**. Enter the bridge origin: scheme, host and port, with no path. For example `http://192.168.1.50:8765` (use the address of the Windows PC) or `http://127.0.0.1:8765` if Home Assistant runs on the same PC. Select **Submit**. Repeat for each distinct bridge.
