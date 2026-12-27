@@ -108,6 +108,48 @@ async def test_setup(hass, server, entry, snapshot):
     assert coordinator.cancel_expiry is None
 
 
+async def test_native_icons(hass, server, snapshot):
+    fields = snapshot["devices"][0]["fields"]
+    for raw in fields.values():
+        raw["entity"].update(icon="mdi:star", iconOn="mdi:star", iconOff="mdi:star")
+    entry = (await connect(hass))["result"]
+    for level, mains in ((90, True), (10, False)):
+        fields["batteryPercent"]["value"] = level
+        fields["acPowerConnected"]["value"] = mains
+        await refresh(hass, entry)
+        readings = states(hass, entry)
+        assert readings["batteryPercent"].state == str(level)
+        assert readings["acPowerConnected"].state == ("on" if mains else "off")
+        for key, raw in fields.items():
+            if cls := raw["entity"]["deviceClass"]:
+                assert readings[key].attributes["device_class"] == cls
+                assert "icon" not in readings[key].attributes
+
+
+async def test_icon_fallbacks_and_overrides(hass, entry, snapshot):
+    ups, deck = snapshot["devices"]
+    load = ups["fields"]["loadPercent"]["entity"]
+    load.pop("icon")
+    deck["fields"]["keyRows"]["entity"]["icon"] = "other:grid"
+    deck["fields"]["lcdWidthPixels"]["entity"]["icon"] = []
+    await refresh(hass, entry)
+    readings = states(hass, entry)
+    assert readings["loadPercent"].attributes["icon"] == "mdi:gauge"
+    assert readings["keyRows"].attributes["icon"] == "mdi:grid"
+    assert readings["lcdWidthPixels"].attributes["icon"] == "mdi:monitor"
+    load["icon"] = "mdi:speedometer"
+    await refresh(hass, entry)
+    assert states(hass, entry)["loadPercent"].attributes["icon"] == "mdi:speedometer"
+
+    for key in ("loadPercent", "batteryPercent"):
+        er.async_get(hass).async_update_entity(readings[key].entity_id, icon="mdi:star")
+    await hass.async_block_till_done()
+    load["icon"] = "mdi:gauge"
+    await refresh(hass, entry)
+    for key in ("loadPercent", "batteryPercent"):
+        assert hass.states.get(readings[key].entity_id).attributes["icon"] == "mdi:star"
+
+
 async def test_reconnect(hass, entry, snapshot):
     ups, deck = snapshot["devices"]
     ac = states(hass, entry)["acPowerConnected"].entity_id

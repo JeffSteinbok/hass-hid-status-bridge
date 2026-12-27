@@ -9,6 +9,16 @@ from homeassistant.util import dt as dt_util
 from .coordinator import DOMAIN, Coordinator
 from .snapshot import Device, Field
 
+SENSOR_ICONS = {
+    "loadPercent": "mdi:gauge",
+    "keyRows": "mdi:grid",
+    "keyColumns": "mdi:grid",
+    "keyWidthPixels": "mdi:monitor",
+    "keyHeightPixels": "mdi:monitor",
+    "lcdWidthPixels": "mdi:monitor",
+    "lcdHeightPixels": "mdi:monitor",
+}
+
 
 def discover(entry, add_entities, entity_type):
     coordinator = entry.runtime_data
@@ -85,9 +95,12 @@ class BridgeEntity(CoordinatorEntity[Coordinator]):
 
     @property
     def icon(self):
-        if not (field := self.field):
+        # Leave device-class icons (including battery level) to the frontend.
+        if self.device_class is not None or not (field := self.field):
             return None
         base, on, off = field.icons
-        if self.binary and self.available:
-            return (on if field.value else off) or base
-        return base
+        if not self.binary:
+            return base or SENSOR_ICONS.get(self.key)
+        if self.available:
+            base = (on if field.value else off) or base
+        return base or ("mdi:battery" if self.key == "batteryFull" else None)
