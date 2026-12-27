@@ -1,0 +1,19 @@
+name: Report a problem
+description: Configuration, availability or incorrect readings
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic data only. Omit snapshots, logs, credentials, identifiers, serials, addresses and paths.
+  - type: input
+    id: versions
+    attributes:
+      label: Home Assistant, integration and bridge versions
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps, expected behavior and actual result
+      description: Include the public model name and affected field names.
+    validations:
+      required: true

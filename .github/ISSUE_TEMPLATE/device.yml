@@ -1,0 +1,19 @@
+name: Device or field support
+description: Request a new mapping or presentation
+body:
+  - type: markdown
+    attributes:
+      value: Never attach real captures, snapshots, addresses, paths or identifiers.
+  - type: input
+    id: model
+    attributes:
+      label: Public manufacturer and model
+    validations:
+      required: true
+  - type: textarea
+    id: fields
+    attributes:
+      label: Template support and proposed entities
+      description: Include field keys, types, units and synthetic values. Note whether the bridge already reports these fields.
+    validations:
+      required: true
