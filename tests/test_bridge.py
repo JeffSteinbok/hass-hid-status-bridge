@@ -357,3 +357,104 @@ def test_strict_boolean(snapshot):
         parse(snapshot).devices[ups["deviceId"]].fields["acPowerConnected"].value
         is None
     )
+
+
+# Freshness must not depend on the bridge clock agreeing with HA's.
+
+
+def skewed(snapshot, offset, age=0):
+    """Rewrite timestamps as a bridge whose clock is `offset` from HA's."""
+    sampled = dt_util.utcnow() + offset - timedelta(seconds=age)
+    return snapshot | dict(
+        sampledAt=sampled.isoformat(),
+        expiresAt=(sampled + timedelta(seconds=90)).isoformat(),
+    )
+
+
+@pytest.mark.parametrize("offset", [-125, -3600, 0, 30, 3600])
+def test_any_skew_is_fresh(snapshot, offset):
+    now = dt_util.utcnow()
+    raw = skewed(snapshot, timedelta(seconds=offset))
+    result = parse(raw, now)
+    assert result.expires == now + timedelta(seconds=90)
+
+
+def test_behind_bridge_clock_with_date_header(snapshot):
+    now = dt_util.utcnow()
+    raw = skewed(snapshot, timedelta(seconds=-125), age=10)
+    served = dt_util.parse_datetime(raw["sampledAt"]) + timedelta(seconds=10)
+    assert parse(raw, now, served).expires == now + timedelta(seconds=80)
+
+
+def test_ahead_bridge_clock_with_date_header(snapshot):
+    now = dt_util.utcnow()
+    raw = skewed(snapshot, timedelta(seconds=300), age=5)
+    served = dt_util.parse_datetime(raw["sampledAt"]) + timedelta(seconds=5)
+    assert parse(raw, now, served).expires == now + timedelta(seconds=85)
+
+
+def test_expired_on_bridge_side(snapshot):
+    raw = skewed(snapshot, timedelta(seconds=-125))
+    served = dt_util.parse_datetime(raw["expiresAt"]) + timedelta(seconds=1)
+    with pytest.raises(InvalidSnapshot):
+        parse(raw, dt_util.utcnow(), served)
+    with pytest.raises(InvalidSnapshot):
+        parse(raw | dict(stale=True))
+
+
+def test_repeated_sample_is_not_extended(snapshot):
+    now = dt_util.utcnow()
+    first = parse(snapshot, now)
+    again = parse(snapshot, now + timedelta(seconds=60), previous=first)
+    assert again.expires == first.expires
+    with pytest.raises(InvalidSnapshot):
+        parse(snapshot, now + timedelta(seconds=91), previous=first)
+
+
+def test_advancing_sample_is_extended(snapshot):
+    now = dt_util.utcnow()
+    first = parse(snapshot, now)
+    later = snapshot | dict(
+        sampledAt=(
+            dt_util.parse_datetime(snapshot["sampledAt"]) + timedelta(seconds=30)
+        ).isoformat(),
+        expiresAt=(
+            dt_util.parse_datetime(snapshot["expiresAt"]) + timedelta(seconds=30)
+        ).isoformat(),
+    )
+    got = parse(later, now + timedelta(seconds=30), previous=first)
+    assert got.expires == now + timedelta(seconds=120)
+
+
+async def test_entities_available_with_clock_125s_behind(hass, server, snapshot):
+    snapshot.update(skewed(snapshot, timedelta(seconds=-125)))
+    result = await connect(hass)
+    assert result["type"] == "create_entry"
+    values = states(hass, result["result"])
+    assert values["acPowerConnected"].state == "on"
+
+
+async def test_entities_available_with_clock_ahead(hass, server, snapshot):
+    snapshot.update(skewed(snapshot, timedelta(seconds=600)))
+    result = await connect(hass)
+    assert result["type"] == "create_entry"
+    assert states(hass, result["result"])["acPowerConnected"].state == "on"
+
+
+async def test_frozen_bridge_goes_unavailable(hass, entry, server, snapshot):
+    """Same sampledAt on every poll: HA's own receive time expires it."""
+    assert states(hass, entry)["acPowerConnected"].state == "on"
+    future = entry.runtime_data.data.expires + timedelta(seconds=1)
+    with patch.object(dt_util, "utcnow", return_value=future):
+        async_fire_time_changed(hass, future, fire_all=False)
+        await hass.async_block_till_done()
+        assert states(hass, entry)["acPowerConnected"].state == "unavailable"
+
+
+async def test_unchanged_sample_not_extended_by_polls(hass, entry, server):
+    """A bridge replaying the same sampledAt is judged on HA's receive time."""
+    future = entry.runtime_data.data.expires + timedelta(seconds=1)
+    with patch.object(dt_util, "utcnow", return_value=future):
+        await refresh(hass, entry)
+        assert not entry.runtime_data.last_update_success
+        assert states(hass, entry)["acPowerConnected"].state == "unavailable"

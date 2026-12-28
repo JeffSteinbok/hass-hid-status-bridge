@@ -5,6 +5,7 @@ import json
 import logging
 import random
 from datetime import timedelta
+from email.utils import parsedate_to_datetime
 from time import monotonic
 
 import aiohttp
@@ -29,6 +30,15 @@ def unique_object(pairs):
     return result
 
 
+def served_at(value: str | None):
+    """Bridge-clock time of the response, if the Date header is usable."""
+    try:
+        served = parsedate_to_datetime(value) if value else None
+    except TypeError, ValueError, IndexError:
+        return None
+    return served if served and served.tzinfo else None
+
+
 class Client:
     """Share a probe and cooldown across flow, setup, manual updates and reloads."""
 
@@ -37,6 +47,7 @@ class Client:
         self.url = url
         self.lock = asyncio.Lock()
         self.sample: Snapshot | None = None
+        self.last: Snapshot | None = None
         self.interval = 30
         self.backoff = 0
         self.next_poll = 0.0
@@ -75,7 +86,12 @@ class Client:
                         data.extend(chunk)
                         if len(data) > LIMIT:
                             raise InvalidSnapshot("invalid_snapshot")
-                    sample = parse(json.loads(data, object_pairs_hook=unique_object))
+                    sample = parse(
+                        json.loads(data, object_pairs_hook=unique_object),
+                        dt_util.utcnow(),
+                        served_at(response.headers.get("Date")),
+                        self.last,
+                    )
             except InvalidSnapshot as err:
                 self.error = str(err)
             except aiohttp.ClientError, TimeoutError:
@@ -83,7 +99,7 @@ class Client:
             except ValueError, RecursionError, OverflowError:
                 self.error = "invalid_snapshot"
             else:
-                self.sample = sample
+                self.sample = self.last = sample
                 self.interval = sample.interval
                 self.next_poll = monotonic() + self.interval
                 self.backoff = 0

@@ -22,7 +22,7 @@
       "unsupported": "Snapshot v1 is required. Check your bridge build and port.",
       "wrong_bridge": "This address belongs to another bridge. Check the serving account or add it separately.",
       "invalid_snapshot": "The response is invalid. Check the bridge version and proxy settings.",
-      "stale": "The sample expired or has invalid timestamps. Synchronize both clocks and retry after the polling interval.",
+      "stale": "The bridge reported an expired sample, or it stopped producing new samples. Check that the bridge is running and can read the device.",
       "busy": "Bridge busy. Pause other polling clients and wait for the retry interval.",
       "cannot_connect": "Cannot reach the bridge. Check its listener, firewall and TLS certificate, then retry in a minute."
     },

@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from homeassistant.util import dt as dt_util
 
@@ -42,7 +42,8 @@ class Device:
 class Snapshot:
     bridge: str
     interval: int
-    expires: datetime
+    expires: datetime  # HA-clock deadline; see parse()
+    sampled: datetime  # bridge-clock sampledAt, used only for change detection
     devices: dict[str, Device]
 
 
@@ -115,7 +116,26 @@ def timestamp(value) -> datetime:
     raise InvalidSnapshot("invalid_snapshot")
 
 
-def parse(raw) -> Snapshot:
+def parse(
+    raw,
+    received: datetime | None = None,
+    served: datetime | None = None,
+    previous: "Snapshot | None" = None,
+) -> Snapshot:
+    """Parse a snapshot and derive a deadline on HA's own clock.
+
+    sampledAt/expiresAt come from the bridge clock, which may be skewed against
+    HA's. Never compare them with HA's clock. Only their difference (the bridge's
+    time-to-live) and bridge-side evidence are used:
+
+    * ``stale`` is the bridge's own verdict, made with its clock at delivery.
+    * ``served`` (the response's Date header, same bridge clock) refines how much
+      of the time-to-live was already used up at delivery. Optional.
+    * The remaining time-to-live is added to ``received`` (HA's receive time),
+      giving ``Snapshot.expires`` on HA's clock. Skew cancels out.
+    * If ``sampledAt`` has not advanced since ``previous``, the bridge is not
+      producing fresh samples, so the deadline is not extended.
+    """
     if (
         not isinstance(raw, dict)
         or type(raw.get("schemaVersion")) is not int
@@ -133,16 +153,24 @@ def parse(raw) -> Snapshot:
         or not 1 <= interval <= 86400
     ):
         raise InvalidSnapshot("invalid_snapshot")
-    now = dt_util.utcnow()
+    received = received or dt_util.utcnow()
     sampled = timestamp(raw.get("sampledAt"))
-    expires = timestamp(raw.get("expiresAt"))
-    if (
-        raw.get("stale") is not False
-        or expires <= now
-        or (sampled - now).total_seconds() > 5
-        or not 0 < (expires - sampled).total_seconds() <= 90
-    ):
+    bridge_expires = timestamp(raw.get("expiresAt"))
+    ttl = (bridge_expires - sampled).total_seconds()
+    if raw.get("stale") is not False or not 0 < ttl <= 90:
         raise InvalidSnapshot("stale")
+    remaining = ttl
+    if served is not None:
+        # Both timestamps are from the bridge clock, so skew cancels.
+        if served >= bridge_expires or (sampled - served).total_seconds() > 5:
+            raise InvalidSnapshot("stale")
+        remaining = (bridge_expires - max(served, sampled)).total_seconds()
+    expires = received + timedelta(seconds=remaining)
+    if previous and previous.bridge == bridge and previous.sampled == sampled:
+        # Same sample again: the bridge is not sampling. Do not extend its life.
+        if previous.expires <= received:
+            raise InvalidSnapshot("stale")
+        expires = min(expires, previous.expires)
     # Bound registry growth even for a compact malicious response.
     if (
         len(devices) > 128
@@ -182,4 +210,4 @@ def parse(raw) -> Snapshot:
                 if (field := parse_field(key, data, connected))
             },
         )
-    return Snapshot(bridge, max(30, interval), expires, result)
+    return Snapshot(bridge, max(30, interval), expires, sampled, result)
