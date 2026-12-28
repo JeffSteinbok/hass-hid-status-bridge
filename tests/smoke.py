@@ -34,6 +34,7 @@ async def run(path):
     ) as session:
         response = session.return_value.get.return_value.__aenter__.return_value
         response.status = 200
+        response.headers = {}
         response.content.iter_chunked = chunks
         flow = hass.config_entries.flow
         form = await flow.async_init(DOMAIN, context={"source": "user"})
