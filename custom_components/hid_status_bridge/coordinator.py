@@ -33,7 +33,7 @@ def unique_object(pairs):
 def served_at(value: str | None):
     """Bridge-clock time of the response, if the Date header is usable."""
     try:
-        served = parsedate_to_datetime(value) if value else None
+        served = parsedate_to_datetime(value) if isinstance(value, str) else None
     except TypeError, ValueError, IndexError:
         return None
     return served if served and served.tzinfo else None
